@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Study Planner</title>
+<meta name="description" content="Plan your study chapters daily with calendar view, track progress, and complete chapters.">
+<style>
+body {
+  margin: 0;
+  font-family: 'Segoe UI', sans-serif;
+  background: #ffffff;
+  color: #222;
+  text-align: center;
+}
+h1 {
+  margin: 20px;
+  font-size: 32px;
+  color: #1a1a1a;
+}
+input, button {
+  padding: 10px;
+  margin: 5px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
+button {
+  font-weight: bold;
+  border: none;
+  cursor: pointer;
+  background: linear-gradient(145deg,#4facfe,#00f2fe);
+  color: #fff;
+  box-shadow: 0 5px 15px rgba(0,162,255,0.3);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0,162,255,0.5);
+}
+#planner, #calendar {
+  max-width: 600px;
+  margin: 20px auto;
+  text-align: left;
+}
+.day-card {
+  background: #f9f9f9;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 15px;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+}
+.chapter-item {
+  display: flex;
+  align-items: center;
+  margin: 8px 0;
+}
+.chapter-item input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  margin-right: 12px;
+  accent-color: #4caf50;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.chapter-item input[type="checkbox"]:checked {
+  transform: scale(1.2);
+}
+.progress-container {
+  background: #eee;
+  width: 90%;
+  height: 22px;
+  border-radius: 12px;
+  margin: 20px auto;
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg,#4facfe,#00f2fe);
+  border-radius: 12px;
+  transition: width 0.5s ease;
+}
+#congrats {
+  font-size: 22px;
+  color: #4caf50;
+  margin: 20px 0;
+  display: none;
+}
+#calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  margin-top: 20px;
+}
+.calendar-day {
+  padding: 12px;
+  border-radius: 8px;
+  background: #f1f1f1;
+  cursor: pointer;
+  transition: 0.2s;
+  text-align: center;
+  font-weight: bold;
+}
+.calendar-day:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+.completed-day {
+  background: #4caf50;
+  color: #fff;
+}
+</style>
+</head>
+<body>
+
+<h1>Smart Study Planner</h1>
+
+<div>
+  <label>Total Chapters:</label>
+  <input type="number" id="totalChapters" min="1" placeholder="80">
+  <label>Days:</label>
+  <input type="number" id="daysLeft" min="1" placeholder="30">
+</div>
+<button id="generateBtn">Generate Planner</button>
+
+<div id="planner"></div>
+<div id="congrats">🎉 Congrats! You finished today's chapters! 🎉</div>
+
+<div class="progress-container">
+  <div class="progress-bar" id="progressBar"></div>
+</div>
+
+<div id="calendar"></div>
+
+<script>
+let savedData = JSON.parse(localStorage.getItem("plannerData")) || { day: 1, completed: {}, totalChapters: 0, daysLeft: 0 };
+
+function saveData() {
+  localStorage.setItem("plannerData", JSON.stringify(savedData));
+  updateProgress();
+  renderCalendar();
+}
+
+function updateProgress() {
+  let total = savedData.totalChapters || 1;
+  let done = Object.keys(savedData.completed).length;
+  let percent = (done / total) * 100;
+  document.getElementById("progressBar").style.width = percent + "%";
+}
+
+function renderCalendar() {
+  let calDiv = document.getElementById("calendar");
+  calDiv.innerHTML = "";
+  for(let d=1; d<=savedData.daysLeft; d++){
+    let dayBox = document.createElement("div");
+    dayBox.className = "calendar-day";
+    dayBox.innerText = "Day " + d;
+    if(d < savedData.day) dayBox.classList.add("completed-day");
+    dayBox.addEventListener("click", ()=> {
+      savedData.day = d;
+      generateChapters();
+    });
+    calDiv.appendChild(dayBox);
+  }
+}
+
+function generateChapters() {
+  let totalChapters = savedData.totalChapters;
+  let daysLeft = savedData.daysLeft;
+
+  if(totalChapters === 0 || daysLeft === 0){
+    alert("Enter total chapters and days first!");
+    return;
+  }
+
+  let perDay = Math.ceil(totalChapters / daysLeft);
+  let startChapter = (savedData.day -1) * perDay +1;
+  let endChapter = Math.min(startChapter + perDay -1, totalChapters);
+
+  let plannerDiv = document.getElementById("planner");
+  plannerDiv.innerHTML = "";
+  document.getElementById("congrats").style.display = "none";
+
+  let dayCard = document.createElement("div");
+  dayCard.className = "day-card";
+  dayCard.innerHTML = `<h3>Day ${savedData.day}: Chapters ${startChapter} - ${endChapter}</h3>`;
+
+  for(let i=startChapter;i<=endChapter;i++){
+    let chapterDiv = document.createElement("div");
+    chapterDiv.className = "chapter-item";
+
+    let checkbox = document.createElement("input");
+    checkbox.type="checkbox";
+    checkbox.id="ch"+i;
+    checkbox.checked = savedData.completed[checkbox.id] || false;
+
+    checkbox.addEventListener("change", ()=>{
+      if(checkbox.checked) savedData.completed[checkbox.id]=true;
+      else delete savedData.completed[checkbox.id];
+      saveData();
+
+      // Check if day completed
+      let allDone=true;
+      for(let j=startChapter;j<=endChapter;j++){
+        if(!savedData.completed["ch"+j]) allDone=false;
+      }
+      if(allDone){
+        document.getElementById("congrats").style.display="block";
+        savedData.day++;
+        savedData.daysLeft = Math.max(savedData.daysLeft-1,1);
+        saveData();
+        setTimeout(generateChapters,2000);
+      }
+    });
+
+    let label = document.createElement("label");
+    label.htmlFor=checkbox.id;
+    label.innerText = "Chapter " + i;
+
+    chapterDiv.appendChild(checkbox);
+    chapterDiv.appendChild(label);
+    dayCard.appendChild(chapterDiv);
+  }
+
+  plannerDiv.appendChild(dayCard);
+  saveData();
+}
+
+document.getElementById("generateBtn").addEventListener("click", ()=>{
+  let total = parseInt(document.getElementById("totalChapters").value);
+  let days = parseInt(document.getElementById("daysLeft").value);
+  if(!total || !days){ alert("Enter valid numbers"); return; }
+  savedData.totalChapters=total;
+  savedData.daysLeft=days;
+  savedData.day=1;
+  savedData.completed={};
+  saveData();
+  generateChapters();
+});
+
+updateProgress();
+renderCalendar();
+</script>
+
+</body>
+</html>
